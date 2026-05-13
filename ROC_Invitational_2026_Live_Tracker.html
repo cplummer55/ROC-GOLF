@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROC Golf Invitational</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --green:#1D9E75;--green-light:#E1F5EE;--green-dark:#085041;
+  --gold:#BA7517;--gold-light:#FAEEDA;
+  --bg:#ffffff;--bg2:#f5f5f3;--bg3:#eeede9;
+  --text:#1a1a1a;--text2:#666;--text3:#999;
+  --border:rgba(0,0,0,0.12);--border2:rgba(0,0,0,0.2);
+  --radius:8px;--radius-lg:12px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1a1a1a;--bg2:#242424;--bg3:#2e2e2e;
+    --text:#f0f0f0;--text2:#aaa;--text3:#666;
+    --border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.2);
+  }
+  .mp-win{background:#085041!important;color:#9FE1CB!important}
+  .mp-tie{background:#633806!important;color:#FAC775!important}
+  .mp-loss{background:#501313!important;color:#F09595!important}
+  .h-win{background:#085041!important;color:#9FE1CB!important}
+  .h-tie{background:#633806!important;color:#FAC775!important}
+  .h-loss{background:#501313!important;color:#F09595!important}
+  .rank-1{background:#633806!important;color:#FAC775!important}
+  .rank-2{background:#444!important;color:#ccc!important}
+  .rank-3{background:#4A1B0C!important;color:#F5C4B3!important}
+  .finals-1v2{background:#633806!important;color:#FAC775!important}
+  .finals-5v6{background:#501313!important;color:#F09595!important}
+  .status-win{background:#085041!important;color:#9FE1CB!important}
+  .status-tie{background:#633806!important;color:#FAC775!important}
+  .status-loss{background:#501313!important;color:#F09595!important}
+  .chip-green{background:#085041!important;color:#9FE1CB!important}
+  .roc-title{color:#5DCAA5!important}
+  .seg-title{color:#5DCAA5!important}
+  .standings-title{color:#5DCAA5!important}
+  .finals-title{color:#5DCAA5!important}
+}
+body{font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);background:var(--bg3);min-height:100vh}
+.app{max-width:680px;margin:0 auto;padding:1rem}
+.header{text-align:center;margin-bottom:.75rem}
+.roc-title{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:2px;color:var(--green-dark);line-height:1}
+.roc-sub{font-size:12px;color:var(--text2);margin-top:3px}
+.sync-bar{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--text2);margin-bottom:12px}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#aaa;flex-shrink:0;transition:background .3s}
+.sync-dot.live{background:var(--green);animation:pulse 2.5s infinite}
+.sync-dot.saving{background:var(--gold)}
+.sync-dot.error{background:#E24B4A}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.tabs{display:flex;border-bottom:1.5px solid var(--border);margin-bottom:1.25rem;gap:0;overflow-x:auto;background:var(--bg);border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding:0 8px}
+.tab{padding:10px 14px;font-size:13px;font-weight:500;cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;color:var(--text2);white-space:nowrap;border-top:none;border-left:none;border-right:none;background:none;font-family:'DM Sans',sans-serif}
+.tab.active{color:var(--green-dark);border-bottom-color:var(--green)}
+.tab:hover:not(.active){color:var(--text)}
+.panel{display:none;background:var(--bg);border-radius:0 0 var(--radius-lg) var(--radius-lg);padding:1rem;border:0.5px solid var(--border);border-top:none}
+.panel.active{display:block}
+.info-box{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius);padding:9px 12px;font-size:12px;color:var(--text2);margin-bottom:1rem;line-height:1.5}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:1rem}
+.team-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:11px}
+.team-name-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.team-badge{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:14px;color:#fff;flex-shrink:0}
+.tc-input{width:100%;padding:5px 8px;border:0.5px solid var(--border);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif}
+.tc-input:focus{outline:none;border-color:var(--green)}
+.player-row{display:flex;gap:5px;margin-bottom:4px;align-items:center}
+.player-row label{font-size:11px;color:var(--text2);width:22px;flex-shrink:0}
+.player-row .tc-input{flex:1;padding:4px 6px;font-size:12px}
+.player-row .tc-input.ghin{width:52px;flex:0 0 52px}
+.btn-primary{background:var(--green);color:#fff;border:none;border-radius:var(--radius);padding:8px 20px;font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif}
+.btn-primary:hover{background:#18875f}
+.hcp-note{font-size:11px;color:var(--text3);margin-top:6px;line-height:1.6}
+.seg-selector{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1rem}
+.seg-btn{padding:5px 11px;font-size:12px;font-weight:500;border-radius:20px;border:0.5px solid var(--border);background:transparent;cursor:pointer;color:var(--text2);font-family:'DM Sans',sans-serif}
+.seg-btn.active{background:var(--green);color:#fff;border-color:var(--green)}
+.seg-title{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;color:var(--green-dark);margin-bottom:2px}
+.seg-desc{font-size:12px;color:var(--text2);margin-bottom:1rem}
+.match-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:13px;margin-bottom:10px}
+.match-header{font-size:11px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.match-vs-row{display:flex;align-items:center;gap:7px;margin-bottom:10px;flex-wrap:wrap}
+.vs-badge{font-family:'Bebas Neue',sans-serif;font-size:14px;color:var(--text2)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.team-name-d{font-weight:500;font-size:13px}
+.hcp-chip{font-size:11px;color:var(--text2);background:var(--bg3);padding:2px 6px;border-radius:var(--radius);margin-left:4px}
+.score-row-label{font-size:11px;color:var(--text2);margin-bottom:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.score-total{font-weight:500;font-size:12px;color:var(--text)}
+.hole-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-bottom:5px}
+.hole-label{font-size:10px;color:var(--text2);text-align:center;font-weight:500}
+.hole-input{width:100%;padding:4px 0;text-align:center;border:0.5px solid var(--border);border-radius:4px;font-size:13px;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;-moz-appearance:textfield}
+.hole-input::-webkit-outer-spin-button,.hole-input::-webkit-inner-spin-button{-webkit-appearance:none}
+.hole-input:focus{outline:none;border-color:var(--green)}
+.mp-row{display:flex;gap:6px;margin-top:8px}
+.mp-result{font-size:12px;text-align:center;padding:4px 8px;border-radius:12px;font-weight:500;flex:1}
+.mp-win{background:#E1F5EE;color:#085041}
+.mp-tie{background:#FAEEDA;color:#633806}
+.mp-loss{background:#FCEBEB;color:#501313}
+.agg-section{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:13px;margin-top:1rem}
+.agg-title{font-size:11px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.agg-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:0.5px solid var(--border);font-size:13px}
+.agg-row:last-child{border-bottom:none}
+.rank-badge{width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.rank-1{background:#FAC775;color:#411302}
+.rank-2{background:#D3D1C7;color:#2C2C2A}
+.rank-3{background:#F5C4B3;color:#4A1B0C}
+.rank-other{background:var(--bg3);color:var(--text2)}
+.chip-green{background:#E1F5EE;color:#085041;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:500}
+.standings-title{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:1px;color:var(--green-dark);margin-bottom:.5rem}
+.standings-table{width:100%;border-collapse:collapse;font-size:13px}
+.standings-table th{text-align:left;padding:6px 10px;font-size:11px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+.standings-table td{padding:8px 10px;border-bottom:0.5px solid var(--border)}
+.standings-table tr:last-child td{border-bottom:none}
+.standings-table tr:hover td{background:var(--bg2)}
+.pos-cell{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--text2)}
+.pts-cell{font-weight:500;font-size:15px}
+.pts-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.pts-chip{background:var(--bg2);border-radius:10px;padding:1px 5px;font-size:11px;color:var(--text2)}
+.finals-badge{font-size:11px;font-weight:500;padding:3px 8px;border-radius:10px}
+.finals-1v2{background:#FAC775;color:#411302}
+.finals-3v4{background:#D3D1C7;color:#2C2C2A}
+.finals-5v6{background:#F09595;color:#501313}
+.finals-title{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:1px;color:var(--green-dark);margin-bottom:.5rem}
+.finals-match-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:14px;margin-bottom:12px}
+.finals-match-title{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:1px;margin-bottom:2px}
+.finals-match-sub{font-size:11px;color:var(--text2);margin-bottom:12px}
+.hole-result{text-align:center;font-size:11px;padding:2px 0;border-radius:4px}
+.h-win{background:#E1F5EE;color:#085041;font-weight:500}
+.h-tie{background:#FAEEDA;color:#633806}
+.h-loss{background:#FCEBEB;color:#501313}
+.finals-status{text-align:center;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:1px;padding:7px;border-radius:var(--radius);margin-top:10px}
+.status-win{color:#085041;background:#E1F5EE}
+.status-tie{color:#633806;background:#FAEEDA}
+.status-loss{color:#501313;background:#FCEBEB}
+.setup-tip{font-size:12px;color:var(--text2);margin-top:1rem;padding:10px 12px;background:var(--bg2);border-radius:var(--radius);border:0.5px solid var(--border)}
+.setup-tip b{color:var(--text)}
+@media(max-width:480px){
+  .hole-input{font-size:11px;padding:3px 0}
+  .hole-label{font-size:9px}
+  .tabs{padding:0 4px}
+  .tab{padding:8px 10px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="roc-title">ROC Golf Invitational</div>
+    <div class="roc-sub">6 Teams · 63 Holes · 5 Segments + Championship Finals</div>
+  </div>
+  <div class="sync-bar">
+    <div class="sync-dot" id="sync-dot"></div>
+    <span id="sync-label">Connecting…</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('setup')">Setup</button>
+    <button class="tab" onclick="switchTab('scoring')">Scoring</button>
+    <button class="tab" onclick="switchTab('standings')">Standings</button>
+    <button class="tab" onclick="switchTab('finals')">Finals</button>
+  </div>
+  <div id="panel-setup" class="panel active"></div>
+  <div id="panel-scoring" class="panel"></div>
+  <div id="panel-standings" class="panel"></div>
+  <div id="panel-finals" class="panel"></div>
+</div>
+
+<script>
+// ─── Firebase config ───────────────────────────────────────────────────────
+// Uses a free public Firebase project. Replace with your own if you want
+// a private database: https://console.firebase.google.com (free Spark plan)
+const firebaseConfig = {
+    apiKey: "AIzaSyDHGMgcSqDSLN2kRCp0Kz4xDhUQ6UpFXpc",
+    authDomain: "roc-invitational-2026.firebaseapp.com",
+    databaseURL: "https://roc-invitational-2026-default-rtdb.firebaseio.com",
+    projectId: "roc-invitational-2026",
+    storageBucket: "roc-invitational-2026.firebasestorage.app",
+    messagingSenderId: "924896106332",
+    appId: "1:924896106332:web:1b6d7489120012e23e5399",
+    measurementId: "G-GMENHGRHYF"
+  };
+
+// ─── Constants ─────────────────────────────────────────────────────────────
+const TEAM_COLORS  = ['#1D9E75','#185FA5','#D85A30','#D4537E','#BA7517','#534AB7'];
+const TEAM_LETTERS = ['A','B','C','D','E','F'];
+const SEG_MATCHUPS = [
+  [{a:0,b:1},{a:2,b:3},{a:4,b:5}],
+  [{a:0,b:2},{a:1,b:4},{a:3,b:5}],
+  [{a:0,b:3},{a:1,b:5},{a:2,b:4}],
+  [{a:0,b:4},{a:1,b:3},{a:2,b:5}],
+  [{a:0,b:5},{a:1,b:2},{a:3,b:4}],
+];
+const SEG_FORMATS  = ['Scramble','Modified Alt Shot','Best Ball','Best Ball','Best Ball'];
+const SEG_DESCS    = [
+  'Team scramble: take best drive, both play from there.',
+  'Both tee off, choose drive, alternate shot in. Must use ≥3 tee shots from each partner.',
+  'Each player plays own ball — best score counts. Stroke index handicaps apply.',
+  'Each player plays own ball — best score counts. Stroke index handicaps apply.',
+  'Each player plays own ball — best score counts. Stroke index handicaps apply.',
+];
+const FINALS_NAMES = ['ROC Championship Match','MiddleMan Match','Garbage Plate Match'];
+const DB_KEY       = 'roc-golf-tournament';
+
+// ─── State ─────────────────────────────────────────────────────────────────
+let state = makeDefault();
+let activeSeg = 0;
+let activeTab = 'setup';
+let saveTimer = null;
+let renderTimer = null;
+let db = null;
+let usingFirebase = false;
+
+function makeDefault() {
+  return {
+    teams: Array.from({length:6},(_,i)=>({
+      name:`Team ${TEAM_LETTERS[i]}`,
+      players:[{name:`Player ${TEAM_LETTERS[i]}1`,ghin:10},{name:`Player ${TEAM_LETTERS[i]}2`,ghin:14}]
+    })),
+    scores: Array.from({length:5},()=>Array(3).fill(null).map(()=>({
+      a:Array(9).fill(null), b:Array(9).fill(null)
+    }))),
+    finalsScores: Array.from({length:3},()=>[Array(9).fill(null),Array(9).fill(null)]),
+  };
+}
+
+// ─── Sync helpers ──────────────────────────────────────────────────────────
+function setSyncStatus(status, msg) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'sync-dot ' + status;
+  lbl.textContent = msg;
+}
+
+function scheduleSync() {
+  setSyncStatus('saving','Saving…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(doSync, 700);
+}
+
+async function doSync() {
+  if (usingFirebase && db) {
+    try {
+      await db.ref(DB_KEY).set(JSON.stringify(state));
+      setSyncStatus('live', 'Live · all devices in sync');
+    } catch(e) {
+      setSyncStatus('error','Sync error — check connection');
+      fallbackLocalSave();
+    }
+  } else {
+    fallbackLocalSave();
+    setSyncStatus('live','Saved locally (offline mode)');
+  }
+}
+
+function fallbackLocalSave() {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(state)); } catch(e){}
+}
+
+function loadFromLocal() {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) mergeIncoming(JSON.parse(raw));
+  } catch(e){}
+}
+
+function mergeIncoming(incoming) {
+  if (!incoming) return;
+  // Merge carefully to preserve array structure
+  if (incoming.teams) state.teams = incoming.teams;
+  if (incoming.scores) {
+    // Ensure null arrays are properly restored
+    state.scores = incoming.scores.map(seg =>
+      seg.map(m => ({
+        a: (m.a || Array(9).fill(null)).map(v => v === undefined ? null : v),
+        b: (m.b || Array(9).fill(null)).map(v => v === undefined ? null : v),
+      }))
+    );
+  }
+  if (incoming.finalsScores) {
+    state.finalsScores = incoming.finalsScores.map(pair =>
+      pair.map(team => (team || Array(9).fill(null)).map(v => v === undefined ? null : v))
+    );
+  }
+}
+
+// ─── Firebase init ─────────────────────────────────────────────────────────
+function initFirebase() {
+  // Only init if the config has been replaced with real values
+  if (firebaseConfig.databaseURL.includes('placeholder')) {
+    setSyncStatus('live','Local mode — see setup instructions');
+    loadFromLocal();
+    renderAll();
+    return;
+  }
+  try {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+    usingFirebase = true;
+
+    db.ref(DB_KEY).on('value', snap => {
+      const raw = snap.val();
+      if (raw) {
+        try { mergeIncoming(JSON.parse(raw)); } catch(e){}
+      }
+      setSyncStatus('live','Live · all devices in sync');
+      renderCurrent();
+    }, err => {
+      setSyncStatus('error','DB error: ' + err.message);
+      loadFromLocal();
+      renderAll();
+    });
+  } catch(e) {
+    setSyncStatus('live','Local mode');
+    loadFromLocal();
+    renderAll();
+  }
+}
+
+// ─── Golf math ─────────────────────────────────────────────────────────────
+function getHCP(ghin) { return Math.min(20, Math.round(ghin * 0.85)); }
+function sumHoles(h)  { const f=h.filter(v=>v!==null); return f.length===0?null:f.reduce((a,b)=>a+b,0); }
+
+function getTeamHCP(ti, seg) {
+  const t=state.teams[ti];
+  const h1=getHCP(t.players[0].ghin), h2=getHCP(t.players[1].ghin);
+  const lo=Math.min(h1,h2), hi=Math.max(h1,h2);
+  if(seg===0) return Math.round(0.35*lo+0.15*hi);
+  if(seg===1) return Math.round((h1+h2)*0.40);
+  return null;
+}
+
+function getMinHCP() {
+  let m=99;
+  state.teams.forEach(t=>t.players.forEach(p=>{const h=getHCP(p.ghin);if(h<m)m=h;}));
+  return m;
+}
+
+function getPlayerStrokes(ghin, seg) {
+  if(seg<2) return null;
+  return Math.max(0, getHCP(ghin)-getMinHCP());
+}
+
+function calcMP(sA, sB, hA, hB) {
+  if(sA===null||sB===null) return {ptA:0,ptB:0,result:'pending'};
+  const nA=sA-(hA||0), nB=sB-(hB||0);
+  if(nA<nB) return {ptA:4,ptB:0,result:'A'};
+  if(nB<nA) return {ptA:0,ptB:4,result:'B'};
+  return {ptA:2,ptB:2,result:'T'};
+}
+
+function getTotals(s, mi) {
+  const sc=state.scores[s][mi];
+  return {a:sumHoles(sc.a), b:sumHoles(sc.b)};
+}
+
+function getAggScores(seg) {
+  const ts=Array(6).fill(null);
+  SEG_MATCHUPS[seg].forEach((m,mi)=>{ const t=getTotals(seg,mi); ts[m.a]=t.a; ts[m.b]=t.b; });
+  return ts;
+}
+
+function getPoints() {
+  const pts=Array(6).fill(0);
+  for(let s=0;s<5;s++){
+    SEG_MATCHUPS[s].forEach((m,mi)=>{
+      const t=getTotals(s,mi);
+      const res=calcMP(t.a,t.b,getTeamHCP(m.a,s),getTeamHCP(m.b,s));
+      pts[m.a]+=res.ptA; pts[m.b]+=res.ptB;
+    });
+    const ts=Array(6).fill(null);
+    SEG_MATCHUPS[s].forEach((m,mi)=>{ const t=getTotals(s,mi); ts[m.a]=t.a; ts[m.b]=t.b; });
+    const valid=ts.map((v,i)=>({i,v})).filter(x=>x.v!==null);
+    if(valid.length===6){
+      valid.sort((a,b)=>a.v-b.v);
+      const bonuses=[3,2,1,0,0,0];
+      let ri=0;
+      while(ri<valid.length){
+        let rj=ri;
+        while(rj<valid.length-1&&valid[rj].v===valid[rj+1].v) rj++;
+        const avg=bonuses.slice(ri,rj+1).reduce((a,b)=>a+b,0)/(rj-ri+1);
+        for(let k=ri;k<=rj;k++) pts[valid[k].i]+=Math.round(avg);
+        ri=rj+1;
+      }
+    }
+  }
+  return pts;
+}
+
+// ─── Render helpers ────────────────────────────────────────────────────────
+function holeLabelsHTML() {
+  return Array.from({length:9},(_,h)=>`<div class="hole-label">H${h+1}</div>`).join('');
+}
+
+function holeInputsHTML(vals, onchange) {
+  return vals.map((v,h)=>`<input class="hole-input" type="number" min="1" max="15"
+    value="${v??''}" placeholder="—" oninput="${onchange}(${h},this.value)">`).join('');
+}
+
+// ─── Setup panel ───────────────────────────────────────────────────────────
+function renderSetup() {
+  let html = `<div class="info-box">Enter team names, player names, and GHIN handicaps. Handicaps auto-calculate at 85% of GHIN, max 20.</div>
+  <div class="team-grid">`;
+  state.teams.forEach((t,i)=>{
+    html+=`<div class="team-card">
+      <div class="team-name-row">
+        <div class="team-badge" style="background:${TEAM_COLORS[i]}">${TEAM_LETTERS[i]}</div>
+        <input class="tc-input" value="${esc(t.name)}" oninput="upTeamName(${i},this.value)" style="font-weight:500">
+      </div>`;
+    [0,1].forEach(pi=>{
+      html+=`<div class="player-row">
+        <label>P${pi+1}</label>
+        <input class="tc-input" value="${esc(t.players[pi].name)}" oninput="upPlayerName(${i},${pi},this.value)">
+        <input class="tc-input ghin" type="number" min="0" max="54" value="${t.players[pi].ghin}" oninput="upPlayerGhin(${i},${pi},+this.value)" title="GHIN">
+      </div>`;
+    });
+    html+=`<div class="hcp-note" id="hcp-note-${i}">HCPs (85%, max 20):<br>
+      ${esc(t.players[0].name)}: <b>${getHCP(t.players[0].ghin)}</b> &nbsp;
+      ${esc(t.players[1].name)}: <b>${getHCP(t.players[1].ghin)}</b>
+    </div></div>`;
+  });
+  html+=`</div>
+  <button class="btn-primary" onclick="saveSetup()">Save & Go to Scoring →</button>
+  <div class="setup-tip">
+    <b>Live sync:</b> All devices that open this HTML file will share scores in real time.<br>
+    To enable live sync across devices, see the <b>Firebase setup instructions</b> at the bottom of this file,
+    or simply share this file — it also works in <b>offline / local mode</b> saving to browser storage.
+  </div>`;
+  document.getElementById('panel-setup').innerHTML = html;
+}
+
+function upTeamName(i,v)    { state.teams[i].name=v; scheduleSync(); }
+function upPlayerName(i,pi,v){ state.teams[i].players[pi].name=v; scheduleSync(); updateHcpNote(i); }
+function upPlayerGhin(i,pi,v){ state.teams[i].players[pi].ghin=+v; scheduleSync(); updateHcpNote(i); }
+function saveSetup()         { scheduleSync(); switchTab('scoring'); }
+
+// Refresh just the HCP note for one team card without rebuilding the whole setup panel
+function updateHcpNote(i) {
+  const t = state.teams[i];
+  const note = document.getElementById('hcp-note-'+i);
+  if (note) {
+    note.innerHTML = `HCPs (85%, max 20):<br>
+      ${esc(t.players[0].name)}: <b>${getHCP(t.players[0].ghin)}</b> &nbsp;
+      ${esc(t.players[1].name)}: <b>${getHCP(t.players[1].ghin)}</b>`;
+  }
+}
+
+// ─── Scoring panel ─────────────────────────────────────────────────────────
+function renderScoring() {
+  const s=activeSeg;
+  const matchups=SEG_MATCHUPS[s];
+  const agg=getAggScores(s);
+
+  let html=`<div class="seg-selector">`;
+  SEG_FORMATS.forEach((f,i)=>{
+    html+=`<button class="seg-btn${activeSeg===i?' active':''}" onclick="setActiveSeg(${i})">Seg ${i+1}: ${f}</button>`;
+  });
+  html+=`</div>
+  <div class="seg-title">Segment ${s+1} — ${SEG_FORMATS[s]}</div>
+  <div class="seg-desc">${SEG_DESCS[s]}</div>`;
+
+  matchups.forEach((m,mi)=>{
+    const tA=state.teams[m.a], tB=state.teams[m.b];
+    const sc=state.scores[s][mi];
+    const tot=getTotals(s,mi);
+    const hcpA=getTeamHCP(m.a,s), hcpB=getTeamHCP(m.b,s);
+    const res=calcMP(tot.a,tot.b,hcpA,hcpB);
+    let lblA=hcpA!==null?`HCP ${hcpA}`:'', lblB=hcpB!==null?`HCP ${hcpB}`:'';
+    if(s>=2){
+      const sA0=getPlayerStrokes(tA.players[0].ghin,s),sA1=getPlayerStrokes(tA.players[1].ghin,s);
+      const sB0=getPlayerStrokes(tB.players[0].ghin,s),sB1=getPlayerStrokes(tB.players[1].ghin,s);
+      lblA=`${esc(tA.players[0].name)} +${sA0}, ${esc(tA.players[1].name)} +${sA1}`;
+      lblB=`${esc(tB.players[0].name)} +${sB0}, ${esc(tB.players[1].name)} +${sB1}`;
+    }
+    const clsA=res.result==='A'?'mp-win':res.result==='B'?'mp-loss':res.result==='T'?'mp-tie':'';
+    const clsB=res.result==='B'?'mp-win':res.result==='A'?'mp-loss':res.result==='T'?'mp-tie':'';
+
+    html+=`<div class="match-card">
+      <div class="match-header">Match ${mi+1}</div>
+      <div class="match-vs-row">
+        <span class="dot" style="background:${TEAM_COLORS[m.a]}"></span>
+        <span class="team-name-d">${esc(tA.name)}</span>
+        <span class="vs-badge">VS</span>
+        <span class="dot" style="background:${TEAM_COLORS[m.b]}"></span>
+        <span class="team-name-d">${esc(tB.name)}</span>
+      </div>
+      <div class="score-row-label">
+        <span class="dot" style="background:${TEAM_COLORS[m.a]}"></span>
+        ${esc(tA.name)}${lblA?`<span class="hcp-chip">${lblA}</span>`:''}
+        <span class="score-total">— ${tot.a!==null?tot.a:'—'}</span>
+      </div>
+      <div class="hole-grid">${holeLabelsHTML()}</div>
+      <div class="hole-grid">${holeInputsHTML(sc.a,`function(h,v){setSH(${s},${mi},'a',h,v)};setSH_${s}_${mi}_a`)}</div>`;
+
+    // Use simpler inline approach for hole inputs
+    html+=`</div>`;
+    // We'll rebuild inputs properly below
+  });
+
+  // Aggregate
+  const ranks=agg.map((v,i)=>({i,v})).sort((a,b)=>(a.v??999)-(b.v??999));
+  const bonuses=[3,2,1,0,0,0];
+  html+=`<div class="agg-section"><div class="agg-title">Aggregate bonus — rank all 6 teams by score</div>`;
+  ranks.forEach((r,ri)=>{
+    const rc=ri===0?'rank-1':ri===1?'rank-2':ri===2?'rank-3':'rank-other';
+    html+=`<div class="agg-row">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="rank-badge ${rc}">${ri+1}</span>
+        <span class="dot" style="background:${TEAM_COLORS[r.i]}"></span>
+        ${esc(state.teams[r.i].name)}
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:12px;color:var(--text2)" class="agg-score-val">${r.v!==null?`Score: ${r.v}`:'—'}</span>
+        ${r.v!==null?`<span class="agg-chip-val"><span class="chip-green">+${bonuses[ri]} pts</span></span>`:`<span class="agg-chip-val"></span>`}
+      </div>
+    </div>`;
+  });
+  html+=`</div>`;
+
+  document.getElementById('panel-scoring').innerHTML = html;
+
+  // Now wire up hole inputs properly using DOM (avoids inline function issues)
+  const s2=activeSeg;
+  SEG_MATCHUPS[s2].forEach((m,mi)=>{
+    const sc=state.scores[s2][mi];
+    const card=document.getElementById('panel-scoring').querySelectorAll('.match-card')[mi];
+    if(!card) return;
+
+    // Rebuild the match card properly
+    const tA=state.teams[m.a], tB=state.teams[m.b];
+    const tot=getTotals(s2,mi);
+    const hcpA=getTeamHCP(m.a,s2), hcpB=getTeamHCP(m.b,s2);
+    const res=calcMP(tot.a,tot.b,hcpA,hcpB);
+    let lblA=hcpA!==null?`HCP ${hcpA}`:'', lblB=hcpB!==null?`HCP ${hcpB}`:'';
+    if(s2>=2){
+      lblA=`${tA.players[0].name} +${getPlayerStrokes(tA.players[0].ghin,s2)}, ${tA.players[1].name} +${getPlayerStrokes(tA.players[1].ghin,s2)}`;
+      lblB=`${tB.players[0].name} +${getPlayerStrokes(tB.players[0].ghin,s2)}, ${tB.players[1].name} +${getPlayerStrokes(tB.players[1].ghin,s2)}`;
+    }
+    const clsA=res.result==='A'?'mp-win':res.result==='B'?'mp-loss':res.result==='T'?'mp-tie':'';
+    const clsB=res.result==='B'?'mp-win':res.result==='A'?'mp-loss':res.result==='T'?'mp-tie':'';
+
+    let inner=`<div class="match-header">Match ${mi+1}</div>
+      <div class="match-vs-row">
+        <span class="dot" style="background:${TEAM_COLORS[m.a]}"></span>
+        <span class="team-name-d">${esc(tA.name)}</span>
+        <span class="vs-badge">VS</span>
+        <span class="dot" style="background:${TEAM_COLORS[m.b]}"></span>
+        <span class="team-name-d">${esc(tB.name)}</span>
+      </div>
+      <div class="score-row-label">
+        <span class="dot" style="background:${TEAM_COLORS[m.a]}"></span>
+        ${esc(tA.name)}${lblA?`<span class="hcp-chip">${lblA}</span>`:''}
+        <span class="score-total">— ${tot.a!==null?tot.a:'—'}</span>
+      </div>
+      <div class="hole-grid">${holeLabelsHTML()}</div>
+      <div class="hole-grid" id="hg-${s2}-${mi}-a"></div>
+      <div class="score-row-label" style="margin-top:6px">
+        <span class="dot" style="background:${TEAM_COLORS[m.b]}"></span>
+        ${esc(tB.name)}${lblB?`<span class="hcp-chip">${lblB}</span>`:''}
+        <span class="score-total">— ${tot.b!==null?tot.b:'—'}</span>
+      </div>
+      <div class="hole-grid">${holeLabelsHTML()}</div>
+      <div class="hole-grid" id="hg-${s2}-${mi}-b"></div>`;
+    if(tot.a!==null&&tot.b!==null){
+      inner+=`<div class="mp-row">
+        <div class="mp-result ${clsA}">${esc(tA.name)}: ${res.ptA} pts</div>
+        <div class="mp-result ${clsB}">${esc(tB.name)}: ${res.ptB} pts</div>
+      </div>`;
+    }
+    card.innerHTML=inner;
+
+    // Wire inputs via DOM
+    ['a','b'].forEach(side=>{
+      const grid=document.getElementById(`hg-${s2}-${mi}-${side}`);
+      if(!grid) return;
+      sc[side].forEach((v,h)=>{
+        const inp=document.createElement('input');
+        inp.className='hole-input'; inp.type='number'; inp.min=1; inp.max=15;
+        if(v!==null) inp.value=v; inp.placeholder='—';
+        inp.addEventListener('input',e=>{
+          const val=e.target.value===''?null:+e.target.value;
+          state.scores[s2][mi][side][h]=val;
+          scheduleSync();
+          // Update totals/labels without destroying the inputs
+          clearTimeout(renderTimer);
+          renderTimer = setTimeout(()=>{
+            updateMatchTotals(s2, mi);
+            renderStandings();
+          }, 800);
+        });
+        grid.appendChild(inp);
+      });
+    });
+  });
+}
+
+// Update just the running totals and MP result for one match card, without rebuilding inputs
+function updateMatchTotals(s, mi) {
+  const m = SEG_MATCHUPS[s][mi];
+  const tA = state.teams[m.a], tB = state.teams[m.b];
+  const tot = getTotals(s, mi);
+  const hcpA = getTeamHCP(m.a,s), hcpB = getTeamHCP(m.b,s);
+  const res = calcMP(tot.a, tot.b, hcpA, hcpB);
+
+  // Update the running total labels
+  const card = document.getElementById('panel-scoring').querySelectorAll('.match-card')[mi];
+  if (!card) return;
+  const totals = card.querySelectorAll('.score-total');
+  if (totals[0]) totals[0].textContent = '— ' + (tot.a !== null ? tot.a : '—');
+  if (totals[1]) totals[1].textContent = '— ' + (tot.b !== null ? tot.b : '—');
+
+  // Update or create the MP result row
+  let mpRow = card.querySelector('.mp-row');
+  if (tot.a !== null && tot.b !== null) {
+    const clsA = res.result==='A'?'mp-win':res.result==='B'?'mp-loss':res.result==='T'?'mp-tie':'';
+    const clsB = res.result==='B'?'mp-win':res.result==='A'?'mp-loss':res.result==='T'?'mp-tie':'';
+    if (!mpRow) {
+      mpRow = document.createElement('div');
+      mpRow.className = 'mp-row';
+      card.appendChild(mpRow);
+    }
+    mpRow.innerHTML = `<div class="mp-result ${clsA}">${esc(tA.name)}: ${res.ptA} pts</div>
+      <div class="mp-result ${clsB}">${esc(tB.name)}: ${res.ptB} pts</div>`;
+  } else if (mpRow) {
+    mpRow.remove();
+  }
+
+  // Also refresh the aggregate section
+  const agg = getAggScores(s);
+  const ranks = agg.map((v,i)=>({i,v})).sort((a,b)=>(a.v??999)-(b.v??999));
+  const bonuses = [3,2,1,0,0,0];
+  const aggRows = document.querySelectorAll('.agg-row');
+  aggRows.forEach((row, ri) => {
+    const r = ranks[ri];
+    if (!r) return;
+    const scoreSpan = row.querySelector('.agg-score-val');
+    if (scoreSpan) scoreSpan.textContent = r.v !== null ? `Score: ${r.v}` : '—';
+    const chipSpan = row.querySelector('.agg-chip-val');
+    if (chipSpan) chipSpan.innerHTML = r.v !== null ? `<span class="chip-green">+${bonuses[ri]} pts</span>` : '';
+  });
+}
+
+function setActiveSeg(i) { activeSeg=i; renderScoring(); }
+
+// ─── Standings panel ────────────────────────────────────────────────────────
+function renderStandings() {
+  const pts=getPoints();
+  const order=pts.map((p,i)=>({i,p})).sort((a,b)=>b.p-a.p);
+  let html=`<div class="standings-title">Overall Standings</div>
+  <div class="info-box">Tiebreakers: 1) Head-to-head  2) Total strokes  3) Match of cards</div>
+  <table class="standings-table"><thead><tr>
+    <th style="width:32px">#</th><th>Team</th><th>Points</th><th>Finals</th>
+  </tr></thead><tbody>`;
+
+  order.forEach((item,ri)=>{
+    const t=state.teams[item.i];
+    const fl=ri<2?'finals-1v2 Championship':ri<4?'finals-3v4 MiddleMan':'finals-5v6 Garbage Plate';
+    const [cls,lbl]=fl.split(' ');
+    const segBd=Array(5).fill(0).map((_,s)=>{
+      let mp=0,agg=0;
+      SEG_MATCHUPS[s].forEach((m,mi)=>{
+        if(m.a===item.i||m.b===item.i){
+          const t2=getTotals(s,mi);
+          const res=calcMP(t2.a,t2.b,getTeamHCP(m.a,s),getTeamHCP(m.b,s));
+          mp+=m.a===item.i?res.ptA:res.ptB;
+        }
+      });
+      const aggs=getAggScores(s);
+      const valid=aggs.map((v,i)=>({i,v})).filter(x=>x.v!==null);
+      if(valid.length===6){
+        valid.sort((a,b)=>a.v-b.v);
+        const bonuses=[3,2,1,0,0,0];
+        let ri2=0;
+        while(ri2<valid.length){
+          let rj=ri2;
+          while(rj<valid.length-1&&valid[rj].v===valid[rj+1].v) rj++;
+          const avg=bonuses.slice(ri2,rj+1).reduce((a,b)=>a+b,0)/(rj-ri2+1);
+          valid.slice(ri2,rj+1).forEach(x=>{ if(x.i===item.i) agg=Math.round(avg); });
+          ri2=rj+1;
+        }
+      }
+      return mp+agg;
+    });
+    html+=`<tr>
+      <td class="pos-cell">${ri+1}</td>
+      <td><div style="display:flex;align-items:center;gap:6px">
+        <span class="dot" style="background:${TEAM_COLORS[item.i]}"></span>
+        <div><div style="font-weight:500">${esc(t.name)}</div>
+        <div style="font-size:11px;color:var(--text2)">${esc(t.players[0].name)} & ${esc(t.players[1].name)}</div></div>
+      </div></td>
+      <td><div class="pts-cell">${item.p}</div>
+        <div class="pts-chips">${segBd.map((b,si)=>b>0?`<span class="pts-chip">S${si+1}: ${b}</span>`:'').join('')}</div>
+      </td>
+      <td><span class="finals-badge ${cls}">${lbl}</span></td>
+    </tr>`;
+  });
+  html+=`</tbody></table>`;
+  document.getElementById('panel-standings').innerHTML=html;
+}
+
+// ─── Finals panel ──────────────────────────────────────────────────────────
+function renderFinals() {
+  const pts=getPoints();
+  const order=pts.map((p,i)=>({i,p})).sort((a,b)=>b.p-a.p);
+  const pairings=[[order[0].i,order[1].i],[order[2].i,order[3].i],[order[4].i,order[5].i]];
+
+  let html=`<div class="finals-title">Championship Finals</div>
+  <div class="info-box">9-hole Best Ball Match Play. Pairings based on final standings.</div>`;
+
+  pairings.forEach((pair,pi)=>{
+    const tA=state.teams[pair[0]], tB=state.teams[pair[1]];
+    const scA=state.finalsScores[pi][0], scB=state.finalsScores[pi][1];
+    let status=0,holesPlayed=0,clinched=false,clinchStr='';
+    const holeResults=[];
+    for(let h=0;h<9;h++){
+      const a=scA[h],b=scB[h];
+      if(a!==null&&b!==null){
+        const ha=getHCP(tA.players[0].ghin),hb=getHCP(tB.players[0].ghin);
+        const na=a-(ha>h?1:0),nb=b-(hb>h?1:0);
+        if(na<nb){status++;holeResults.push('win')}
+        else if(nb<na){status--;holeResults.push('loss')}
+        else holeResults.push('tie');
+        holesPlayed++;
+        if(Math.abs(status)>9-holesPlayed&&!clinched){clinched=true;clinchStr=status>0?tA.name:tB.name;}
+      } else holeResults.push(null);
+    }
+    let statusStr='All Square',statusCls='status-tie';
+    if(clinched){statusStr=`${clinchStr} wins`;statusCls=status>0?'status-win':'status-loss';}
+    else if(holesPlayed>0&&status!==0){
+      statusStr=`${status>0?tA.name:tB.name} ${Math.abs(status)} up (${9-holesPlayed} to play)`;
+      statusCls=status>0?'status-win':'status-loss';
+    }
+    html+=`<div class="finals-match-card">
+      <div class="finals-match-title">${FINALS_NAMES[pi]}</div>
+      <div class="finals-match-sub">Best Ball Match Play — 9 holes</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+        <span class="dot" style="background:${TEAM_COLORS[pair[0]]}"></span><b>${esc(tA.name)}</b>
+        <span style="color:var(--text2);font-size:12px">vs</span>
+        <span class="dot" style="background:${TEAM_COLORS[pair[1]]}"></span><b>${esc(tB.name)}</b>
+      </div>
+      <div class="score-row-label"><span class="dot" style="background:${TEAM_COLORS[pair[0]]}"></span>${esc(tA.name)}:</div>
+      <div class="hole-grid">${holeLabelsHTML()}</div>
+      <div class="hole-grid" id="fg-${pi}-0"></div>
+      <div class="score-row-label" style="margin-top:6px"><span class="dot" style="background:${TEAM_COLORS[pair[1]]}"></span>${esc(tB.name)}:</div>
+      <div class="hole-grid">${holeLabelsHTML()}</div>
+      <div class="hole-grid" id="fg-${pi}-1"></div>
+      <div class="hole-grid" style="margin-top:4px">${holeResults.map(r=>r===null?'<div></div>':
+        `<div class="hole-result ${r==='win'?'h-win':r==='loss'?'h-loss':'h-tie'}">${r==='win'?'W':r==='loss'?'L':'H'}</div>`).join('')}</div>
+      <div class="finals-status ${statusCls}">${statusStr}</div>
+    </div>`;
+  });
+
+  document.getElementById('panel-finals').innerHTML=html;
+
+  // Wire finals inputs
+  pairings.forEach((pair,pi)=>{
+    [0,1].forEach(ti=>{
+      const grid=document.getElementById(`fg-${pi}-${ti}`);
+      if(!grid) return;
+      state.finalsScores[pi][ti].forEach((v,h)=>{
+        const inp=document.createElement('input');
+        inp.className='hole-input'; inp.type='number'; inp.min=1; inp.max=15;
+        if(v!==null) inp.value=v; inp.placeholder='—';
+        inp.addEventListener('input',e=>{
+          state.finalsScores[pi][ti][h]=e.target.value===''?null:+e.target.value;
+          scheduleSync();
+          clearTimeout(renderTimer);
+          renderTimer = setTimeout(()=>{ renderFinals(); }, 800);
+        });
+        grid.appendChild(inp);
+      });
+    });
+  });
+}
+
+// ─── Tab switching ─────────────────────────────────────────────────────────
+function switchTab(name) {
+  activeTab=name;
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    t.classList.toggle('active',['setup','scoring','standings','finals'][i]===name);
+  });
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  renderCurrent();
+}
+
+function renderCurrent() {
+  if(activeTab==='setup') renderSetup();
+  else if(activeTab==='scoring') renderScoring();
+  else if(activeTab==='standings') renderStandings();
+  else if(activeTab==='finals') renderFinals();
+}
+
+function renderAll() {
+  renderSetup(); renderScoring(); renderStandings(); renderFinals();
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ─── Boot ──────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', ()=>{
+  loadFromLocal();   // seed from local storage first for instant render
+  renderAll();
+  initFirebase();    // then connect to Firebase for live sync
+});
+</script>
+
+<!--
+╔══════════════════════════════════════════════════════════════════╗
+║           LIVE SYNC SETUP (5 minutes, completely free)           ║
+╠══════════════════════════════════════════════════════════════════╣
+║  Right now this file runs in LOCAL MODE — scores save to the     ║
+║  browser only. To sync across all devices at the tournament:     ║
+║                                                                  ║
+║  1. Go to https://console.firebase.google.com                    ║
+║  2. Click "Add project" → name it "roc-golf" → Create           ║
+║  3. Click "Build" → "Realtime Database" → "Create database"      ║
+║     → Start in TEST MODE → Enable                                ║
+║  4. Click the gear icon → "Project settings"                     ║
+║  5. Scroll to "Your apps" → click </> (Web)                      ║
+║     → Register app → copy the firebaseConfig object             ║
+║  6. Replace the firebaseConfig at the top of this file           ║
+║     with your copied values                                      ║
+║  7. Share this HTML file with everyone — open in any browser!    ║
+║                                                                  ║
+║  Test mode lasts 30 days. After that, add this Database Rule:    ║
+║  { "rules": { ".read": true, ".write": true } }                  ║
+╚══════════════════════════════════════════════════════════════════╝
+-->
+</body>
+</html>
